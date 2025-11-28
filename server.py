@@ -6,6 +6,7 @@ from PIL import Image
 from thefuzz import fuzz
 import logging
 import re
+from flask import Flask, request, jsonify, send_from_directory
 
 logging.getLogger("ppocr").setLevel(logging.ERROR)
 
@@ -372,64 +373,38 @@ class SmartFormVerifier:
         
         return report
 
+app = Flask(__name__)
+verifier = SmartFormVerifier()
 
-# ============= USAGE EXAMPLE =============
+@app.route('/')
+def index():
+    return send_from_directory('.', 'index.html')
+
+@app.route('/verify', methods=['POST'])
+def verify():
+    if 'file' not in request.files:
+        return jsonify({"error": "No file part"}), 400
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({"error": "No selected file"}), 400
+    if file:
+        # Save the file temporarily
+        image_path = "temp_image.jpg"
+        file.save(image_path)
+        
+        # Get agent data from form
+        agent_data = {
+            "patient_name": request.form.get("patient_name", ""),
+            "age": request.form.get("age", ""),
+            "gender": request.form.get("gender", ""),
+            "mobile": request.form.get("mobile", ""),
+            "test": request.form.get("test", "")
+        }
+        
+        # Run verification
+        report = verifier.generate_confidence_report(image_path, agent_data, verbose=True)
+        
+        return jsonify(report)
 
 if __name__ == "__main__":
-    verifier = SmartFormVerifier()
-    
-    # Data that agent manually entered
-    agent_entered_data = {
-        "patient_name": "Bhot Vallerie Pinto",
-        "age": "048",
-        "gender": "Male",
-        "mobile": "",  # Empty in sample
-        "test": "ST-911"
-    }
-    
-    image_path = r"C:\Users\nisar\OneDrive\Desktop\sqlite\dataset_jpg\sample_3199171762223636.jpg"
-    
-    print("=" * 70)
-    print("🏥 SMART MEDICAL FORM VERIFICATION SYSTEM")
-    print("=" * 70)
-    
-    # Run with verbose debugging
-    report = verifier.generate_confidence_report(image_path, agent_entered_data, verbose=True)
-    
-    print(f"\n FINAL CONFIDENCE: {report['final_confidence']}%")
-    print(f"STATUS: {report['status']}")
-    print(f" {report['message']}")
-    
-    print(f"\n📷 IMAGE QUALITY:")
-    for metric, value in report['quality_metrics'].items():
-        print(f"   • {metric}: {value}")
-    
-    print(f"\n🔍 VERIFICATION RESULTS:")
-    print(f"   • Overall Score: {report['verification_metrics']['verification_score']}%")
-    print(f"   • Fields Found: {report['verification_metrics']['fields_found']}/{report['verification_metrics']['total_fields']}")
-    
-    print(f"\n FIELD-BY-FIELD ANALYSIS:")
-    for field, details in report['verification_metrics']['field_details'].items():
-        icon = "" if details['found'] else "❌"
-        method = details.get('method', 'unknown')
-        matched = details.get('matched_text', '')
-        
-        print(f"   {icon} {field}:")
-        print(f"      Expected: '{details['expected']}'")
-        print(f"      Confidence: {details['confidence']}%")
-        print(f"      Method: {method}")
-        if matched:
-            print(f"      Matched: '{matched}'")
-    
-    # Debug info
-    if 'debug' in report:
-        print(f"\n DEBUG INFO:")
-        print(f"   • Total regions: {report['debug']['total_regions_detected']}")
-        print(f"   • Printed: {report['debug']['printed_regions']}")
-        print(f"   • Handwritten: {report['debug']['handwritten_regions']}")
-        
-        print(f"\n    All Detected Text:")
-        for item in report['debug']['all_detected_text'][:20]:  # Show first 20
-            print(f"      [{item['type']}] {item['text']}")
-    
-    print("\n" + "=" * 70)
+    app.run(debug=True)
