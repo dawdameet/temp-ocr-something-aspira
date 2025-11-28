@@ -1,0 +1,9 @@
+Flask
+numpy
+opencv-python
+paddleocr
+transformers
+torch
+Pillow
+thefuzz
+gunicorn

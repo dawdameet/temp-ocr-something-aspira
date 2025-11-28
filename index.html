@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR Frontend</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 2em;
+        }
+        #result {
+            margin-top: 1em;
+            padding: 1em;
+            border: 1px solid #ccc;
+            min-height: 50px;
+        }
+    </style>
+</head>
+<body>
+    <h1>OCR Processor</h1>
+    <form id="ocr-form">
+        <input type="file" id="file-input" name="file" accept="image/*" required>
+        <button type="submit">Extract Text</button>
+    </form>
+    <h2>Extracted Text:</h2>
+    <div id="result"></div>
+
+    <script>
+        document.getElementById('ocr-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const fileInput = document.getElementById('file-input');
+            const resultDiv = document.getElementById('result');
+            const formData = new FormData();
+
+            formData.append('file', fileInput.files[0]);
+
+            resultDiv.textContent = 'Processing...';
+
+            try {
+                const response = await fetch('/ocr', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent = data.text;
+                } else {
+                    const error = await response.text();
+                    resultDiv.textContent = `Error: ${error}`;
+                }
+            } catch (error) {
+                resultDiv.textContent = `An unexpected error occurred: ${error.message}`;
+            }
+        });
+    </script>
+</body>
+</html>
